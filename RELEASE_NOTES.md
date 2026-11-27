@@ -1,8 +1,22 @@
+# Pakt 1.0.1
+
+## Fixed
+
+* **Closing the window works on Wayland.** Before, closing with the tray on did nothing (the close button or your compositor's close key, such as Hyprland's `killactive`), because Wayland can't hide a window. Pakt now really closes the window and keeps running in the tray, and the tray icon opens a fresh one.
+
+## New
+
+* Closing the window asks **Minimise to tray or quit?**, with *Remember my choice*. Change it in **Settings → General → When closing the window**.
+* `Ctrl+W` closes the window, `Ctrl+Q` quits.
+* The window now reports the app id `pakt`, so docks and compositors match it with its icon and launcher.
+
+---
+
 # Pakt 1.0.0
 
 The first release of Pakt, a clean desktop app for your package manager.
 
-**Download** `pakt-1.0.0-x86_64-linux.tar.gz`, extract it and run `./install.sh` (installs to `~/.local`, no root needed).
+**Download** `pakt-1.0.1-x86_64-linux.tar.gz`, extract it and run `./install.sh` (installs to `~/.local`, no root needed).
 
 ## What's in it
 

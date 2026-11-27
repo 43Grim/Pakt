@@ -89,6 +89,9 @@ impl App {
         if self.pending.is_some() {
             layers = layers.push(self.confirm_dialog());
         }
+        if self.close_ask {
+            layers = layers.push(self.close_dialog());
+        }
         layers.into()
     }
 
@@ -313,6 +316,84 @@ impl App {
 
         let dialog = container(body).padding(24).width(560).style(card_style);
 
+        opaque(
+            mouse_area(center(opaque(dialog)).style(|_t: &Theme| container::Style {
+                background: Some(Color::from_rgba8(0, 0, 0, 0.55).into()),
+                ..Default::default()
+            }))
+            .on_press(Message::Dismiss),
+        )
+    }
+
+    fn close_dialog(&self) -> Element<'_, Message> {
+        use crate::config::CloseAction;
+        let busy = self.job.is_some();
+        let mut body = column![
+            row![
+                container(icon(Icon::Info).size(20))
+                    .padding(10)
+                    .style(tinted(accent_of)),
+                column![
+                    text("Minimise to tray or quit?").size(19).font(BOLD),
+                    text(
+                        "In the tray, Pakt keeps checking for updates and can notify you. \
+                         Click the tray icon to bring the window back."
+                    )
+                    .size(14)
+                    .style(muted),
+                ]
+                .spacing(4)
+                .width(Length::Fill),
+            ]
+            .spacing(14),
+        ]
+        .spacing(16);
+        if busy {
+            body = body.push(
+                container(
+                    row![
+                        icon(Icon::Alert),
+                        text("A task is still running. Minimise to let it finish.")
+                            .size(13)
+                            .width(Length::Fill)
+                    ]
+                    .spacing(10)
+                    .align_y(Alignment::Center),
+                )
+                .padding([10, 12])
+                .width(Length::Fill)
+                .style(tinted(warn_color)),
+            );
+        }
+        body = body.push(
+            row![
+                iced::widget::checkbox("Remember my choice", self.close_remember)
+                    .text_size(13)
+                    .style(tick)
+                    .on_toggle(Message::CloseRemember),
+                horizontal_space(),
+                button(text("Cancel").size(14))
+                    .padding([9, 16])
+                    .style(ghost)
+                    .on_press(Message::Dismiss),
+                button(text("Quit").size(14))
+                    .padding([9, 16])
+                    .style(secondary)
+                    .on_press(Message::CloseChoice(CloseAction::Quit)),
+                button(text("Minimise to tray").size(14))
+                    .padding([9, 16])
+                    .style(primary)
+                    .on_press(Message::CloseChoice(CloseAction::Tray)),
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center),
+        );
+        body = body.push(
+            text("You can change this later in Settings → General.")
+                .size(12)
+                .style(muted),
+        );
+        let dialog = container(body).padding(24).width(560).style(card_style);
         opaque(
             mouse_area(center(opaque(dialog)).style(|_t: &Theme| container::Style {
                 background: Some(Color::from_rgba8(0, 0, 0, 0.55).into()),

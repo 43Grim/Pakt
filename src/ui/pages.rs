@@ -4,6 +4,7 @@ use super::style::*;
 use super::{page_header, reason_pill, segmented};
 use crate::backend::{ChangeKind, InstallReason, Transaction, format_date, human_size};
 use crate::config::Accent;
+use crate::config::CloseAction;
 use crate::{App, InstallFilter, InstalledView, Message, Page, SettingsTab, SortBy, commands};
 use iced::widget::{
     Column, Row, button, checkbox, column, container, horizontal_space, mouse_area, pick_list, row,
@@ -1757,12 +1758,21 @@ impl App {
                     toggler(c.tray).style(switch).on_toggle(Message::SetTray).into()
                 ),
                 setting(
-                    "Keep running when closed",
-                    "Closing the window hides it to the tray, so update checks keep running.",
-                    toggler(c.close_to_tray && c.tray)
-                        .style(switch)
-                        .on_toggle_maybe(c.tray.then_some(Message::SetCloseToTray))
-                        .into()
+                    "When closing the window",
+                    if c.tray {
+                        "Minimise to tray keeps Pakt running, so update checks and notifications continue."
+                    } else {
+                        "Turn on the tray icon to be able to minimise to the tray."
+                    },
+                    segmented(
+                        &[
+                            (CloseAction::Ask, "Ask"),
+                            (CloseAction::Tray, "Minimise to tray"),
+                            (CloseAction::Quit, "Quit"),
+                        ],
+                        if c.tray { c.on_close } else { CloseAction::Quit },
+                        Message::SetOnClose
+                    )
                 ),
                 setting(
                     "Check for updates",

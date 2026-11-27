@@ -33,7 +33,7 @@ use backend::{
     SourceKind, Transaction, Update,
 };
 use commands::{Prepared, Vars};
-use config::{Accent, CommandOverride, Config, CustomAction};
+use config::{Accent, CloseAction, CommandOverride, Config, CustomAction};
 use iced::keyboard::{self, Key, Modifiers, key};
 use iced::widget::text_input;
 use iced::{Subscription, Task, Theme, window};
@@ -51,7 +51,10 @@ fn main() -> iced::Result {
     if args.first().map(String::as_str) == Some("appimage") {
         std::process::exit(backend::appimage::cli(&args[1..]));
     }
-    iced::application("Pakt", App::update, App::view)
+    // A daemon keeps running with no window open, so "minimise to tray" can
+    // really close the window (hiding a window isn't supported on Wayland)
+    // and open a fresh one from the tray.
+    iced::daemon("Pakt", App::update, App::view_window)
         .theme(App::theme)
         .subscription(App::subscription)
         .font(include_bytes!("../assets/lucide.ttf").as_slice())
@@ -61,9 +64,24 @@ fn main() -> iced::Result {
         .font(include_bytes!("../assets/fonts/GeistMono-Regular.ttf").as_slice())
         .default_font(ui::style::SANS)
         .antialiasing(true)
-        .exit_on_close_request(false)
-        .window_size((1260.0, 840.0))
         .run_with(App::new)
+}
+
+/// Settings for the main window.
+fn window_settings() -> window::Settings {
+    window::Settings {
+        size: iced::Size::new(1260.0, 840.0),
+        min_size: Some(iced::Size::new(900.0, 600.0)),
+        // We decide what closing does (ask, tray or quit).
+        exit_on_close_request: false,
+        #[cfg(target_os = "linux")]
+        platform_specific: window::settings::PlatformSpecific {
+            // Matches pakt.desktop, so docks and Wayland compositors show the icon.
+            application_id: "pakt".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    }
 }
 
 // ------------------------------------------------------------------ types
@@ -418,6 +436,10 @@ pub struct App {
     pub tray: Option<TrayHandle>,
     pub window: Option<window::Id>,
     pub hidden: bool,
+    /// The "Minimise to tray or quit?" dialog is open.
+    pub close_ask: bool,
+    /// "Remember my choice" in that dialog.
+    pub close_remember: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -537,7 +559,7 @@ pub enum Message {
     SetFlatpak(bool),
     SetAur(bool),
     SetTray(bool),
-    SetCloseToTray(bool),
+    SetOnClose(CloseAction),
     SetNotify(bool),
     SetNewsCheck(bool),
     OverrideCommand(&'static str, String),
@@ -568,6 +590,13 @@ pub enum Message {
     FocusSearch,
     WindowOpened(Option<window::Id>),
     CloseRequested(window::Id),
+    /// Ctrl+W: same as the window's close button.
+    CloseWindow,
+    /// Ctrl+Q or Quit in the tray.
+    Quit,
+    /// An answer in the close dialog.
+    CloseChoice(CloseAction),
+    CloseRemember(bool),
     TrayReady(TrayHandle),
     TrayFailed(String),
     Tray(TrayEvent),
@@ -723,9 +752,14 @@ impl App {
             tray: None,
             window: None,
             hidden: false,
+            close_ask: false,
+            close_remember: false,
             config,
         };
-        let mut t = vec![window::get_latest().map(Message::WindowOpened)];
+        let (id, open) = window::open(window_settings());
+        let mut app = app;
+        app.window = Some(id);
+        let mut t = vec![open.map(|id| Message::WindowOpened(Some(id)))];
         if !app.backends.is_empty() {
             t.push(Task::done(Message::RefreshAll));
             if app.config.check_on_start {
@@ -735,7 +769,11 @@ impl App {
         (app, Task::batch(t))
     }
 
-    fn theme(&self) -> Theme {
+    fn view_window(&self, _id: window::Id) -> iced::Element<'_, Message> {
+        self.view()
+    }
+
+    fn theme(&self, _id: window::Id) -> Theme {
         self.theme.clone()
     }
 
@@ -745,6 +783,8 @@ impl App {
                 Key::Character("f") if mods.command() => Some(Message::FocusSearch),
                 Key::Character("l") if mods.command() => Some(Message::ToggleLog),
                 Key::Named(key::Named::F5) => Some(Message::RefreshAll),
+                Key::Character("w") if mods.command() => Some(Message::CloseWindow),
+                Key::Character("q") if mods.command() => Some(Message::Quit),
                 Key::Named(key::Named::Escape) => Some(Message::Dismiss),
                 _ => None,
             }),
@@ -1125,7 +1165,42 @@ impl App {
                 window::change_mode(id, window::Mode::Windowed),
                 window::gain_focus(id),
             ]),
+            None => {
+                let (id, open) = window::open(window_settings());
+                self.window = Some(id);
+                open.map(|id| Message::WindowOpened(Some(id)))
+            }
+        }
+    }
+
+    /// The tray icon is there to bring the window back.
+    pub(crate) fn can_hide(&self) -> bool {
+        self.config.tray && self.tray.is_some()
+    }
+
+    /// Close the window but keep running in the tray.
+    fn hide_to_tray(&mut self) -> Task<Message> {
+        self.close_ask = false;
+        self.hidden = true;
+        match self.window.take() {
+            Some(id) => window::close(id),
             None => Task::none(),
+        }
+    }
+
+    /// What closing the window does, following the setting.
+    fn on_close(&mut self) -> Task<Message> {
+        if !self.can_hide() {
+            return iced::exit();
+        }
+        match self.config.on_close {
+            CloseAction::Ask => {
+                self.close_ask = true;
+                self.close_remember = false;
+                Task::none()
+            }
+            CloseAction::Tray => self.hide_to_tray(),
+            CloseAction::Quit => iced::exit(),
         }
     }
 
@@ -1909,8 +1984,8 @@ impl App {
                 }
                 self.save_config();
             }
-            Message::SetCloseToTray(v) => {
-                self.config.close_to_tray = v;
+            Message::SetOnClose(v) => {
+                self.config.on_close = v;
                 self.save_config();
             }
             Message::SetNotify(v) => {
@@ -1994,7 +2069,10 @@ impl App {
                     return self.start_job(p.title, p.steps, p.kind);
                 }
             }
-            Message::Dismiss => self.pending = None,
+            Message::Dismiss => {
+                self.pending = None;
+                self.close_ask = false;
+            }
 
             // ------------------------------------------------ jobs & log
             Message::Run(ev) => return self.on_run_event(ev, &b),
@@ -2021,11 +2099,22 @@ impl App {
             Message::WindowOpened(id) => self.window = id,
             Message::CloseRequested(id) => {
                 self.window = Some(id);
-                if self.config.tray && self.config.close_to_tray && self.tray.is_some() {
-                    self.hidden = true;
-                    return window::change_mode(id, window::Mode::Hidden);
+                return self.on_close();
+            }
+            Message::CloseWindow => return self.on_close(),
+            Message::Quit => return iced::exit(),
+            Message::CloseRemember(v) => self.close_remember = v,
+            Message::CloseChoice(a) => {
+                self.close_ask = false;
+                if self.close_remember {
+                    self.config.on_close = a;
+                    self.save_config();
                 }
-                return iced::exit();
+                return match a {
+                    CloseAction::Tray => self.hide_to_tray(),
+                    CloseAction::Quit => iced::exit(),
+                    CloseAction::Ask => Task::none(),
+                };
             }
             Message::TrayReady(h) => {
                 self.tray = Some(h);

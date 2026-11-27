@@ -34,8 +34,8 @@ pub struct Config {
     pub prefer_flatpak: bool,
     /// Show a tray icon.
     pub tray: bool,
-    /// Closing the window keeps Pakt running in the tray.
-    pub close_to_tray: bool,
+    /// What closing the window does: ask, hide to the tray, or quit.
+    pub on_close: CloseAction,
     /// Desktop notifications for new updates and finished jobs.
     pub notify: bool,
     /// Show Arch News you haven't read before updating.
@@ -69,7 +69,7 @@ impl Default for Config {
             appimage_dir: "~/Applications".into(),
             prefer_flatpak: false,
             tray: true,
-            close_to_tray: true,
+            on_close: CloseAction::Ask,
             notify: true,
             news_check: true,
             news_read_until: 0,
@@ -174,4 +174,17 @@ impl Config {
         let s = toml::to_string_pretty(self).map_err(|e| e.to_string())?;
         std::fs::write(&p, s).map_err(|e| e.to_string())
     }
+}
+
+/// What closing the window does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CloseAction {
+    /// Ask every time.
+    #[default]
+    Ask,
+    /// Hide to the tray and keep running.
+    Tray,
+    /// Quit Pakt.
+    Quit,
 }

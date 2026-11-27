@@ -1,6 +1,6 @@
 # Pakt
 
-**Version 1.0.0**
+**Version 1.0.1**
 
 A clean desktop app for your package manager, written in Rust with
 [Iced](https://iced.rs). It's built around **pacman** (Arch Linux, with the
@@ -60,7 +60,7 @@ Each can be turned off in Settings. **Update all** runs everything in order as o
 
 * **Arch News check:** before you update, Pakt shows Arch News you haven't read yet that's newer than your last update. These posts announce manual steps. "Update all" warns you too.
 * **Restart reminder** after updates to the kernel, systemd, glibc, mesa, nvidia or microcode.
-* **Tray icon** with the number of updates, and Open / Update now / Check / Quit in its menu. Closing the window keeps Pakt in the tray (you can turn this off).
+* **Tray icon** with the number of updates, and Open / Update now / Check / Quit in its menu. When you close the window, Pakt asks whether to **minimise to the tray** or **quit**, with a *Remember my choice* box. Change it any time in **Settings → General → When closing the window** (Ask, Minimise to tray, Quit). Without a tray, closing just quits.
 * **Background checks** every 1, 3, 6 or 24 hours, with a **desktop notification** when new updates appear, and when a job finishes while the window is hidden.
 
 The tray uses the StatusNotifierItem standard (KDE, XFCE, Cinnamon, waybar,
@@ -68,7 +68,8 @@ and GNOME with the AppIndicator extension). Notifications use `notify-send`
 (the `libnotify` package).
 
 Keyboard: `Ctrl+F` search, `Ctrl+L` show/hide activity, `F5` refresh, `Esc`
-close a dialog.
+close a dialog, `Ctrl+W` close the window (same as the close button or your
+window manager's close key), `Ctrl+Q` quit.
 
 ## Customising
 
@@ -118,12 +119,12 @@ folder* opens its folder.
 
 ## Download
 
-Grab `pakt-1.0.0-x86_64-linux.tar.gz` from the
+Grab `pakt-1.0.1-x86_64-linux.tar.gz` from the
 [Releases page](https://github.com/43Grim/Pakt/releases), then:
 
 ```bash
-tar xf pakt-1.0.0-x86_64-linux.tar.gz
-cd pakt-1.0.0-x86_64-linux
+tar xf pakt-1.0.1-x86_64-linux.tar.gz
+cd pakt-1.0.1-x86_64-linux
 ./install.sh          # installs to ~/.local, no root needed
 ```
 
