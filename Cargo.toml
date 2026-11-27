@@ -1,0 +1,12 @@
+[package]
+name = "pakt"
+version = "1.0.0"
+edition = "2024"
+
+[dependencies]
+futures = "0.3.34"
+iced = { version = "0.13", features = ["tokio", "svg"] }
+ksni = "0.3.7"
+serde = { version = "1.0.229", features = ["derive"] }
+tokio = { version = "1.54.1", features = ["process", "io-util", "rt", "macros", "time"] }
+toml = "1.2.3"

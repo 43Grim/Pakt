@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b8def"/>
+      <stop offset="1" stop-color="#8b6cf6"/>
+    </linearGradient>
+    <linearGradient id="tape" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6d7ff2"/>
+      <stop offset="1" stop-color="#8166f0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <!-- package cube -->
+  <polygon points="256,116 383,189 256,262 129,189" fill="#ffffff"/>
+  <polygon points="129,189 256,262 256,408 129,335" fill="#ffffff" fill-opacity="0.82"/>
+  <polygon points="256,262 383,189 383,335 256,408" fill="#ffffff" fill-opacity="0.64"/>
+  <!-- tape -->
+  <polygon points="181,159 203,146 330,219 308,232" fill="url(#tape)"/>
+  <polygon points="308,232 330,219 330,365 308,378" fill="url(#tape)" fill-opacity="0.75"/>
+  <!-- update arrow on the front-left face -->
+  <path d="M192 352 V276 M164 302 L192 274 L220 302" fill="none" stroke="#6577f0" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" transform="skewY(30) translate(0,-110)"/>
+</svg>

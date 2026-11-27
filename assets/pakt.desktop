@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Pakt
+Comment=Install, update and clean up software
+Exec=pakt
+Icon=pakt
+Terminal=false
+Categories=System;PackageManager;
+Keywords=package;pacman;update;install;software;
